@@ -12,7 +12,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Setup SDK, App Source & Build APK
+      - name: Setup SDK & Build APK
         run: |
           sudo mkdir -p /opt/android-sdk/cmdline-tools
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdline-tools.zip
@@ -409,4 +409,4 @@ jobs:
 
             private fun createNotificationChannel() {
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val cha
+                val channel = Notif
