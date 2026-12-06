@@ -12,7 +12,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Setup SDK, Locate Project & Build APK
+      - name: Setup SDK, Gradle & Build APK
         run: |
           sudo mkdir -p /opt/android-sdk/cmdline-tools
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdline-tools.zip
@@ -21,16 +21,81 @@ jobs:
           yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
           /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-          PROJECT_DIR=$(dirname "$(find . -maxdepth 3 -name 'settings.gradle.kts' | head -n 1)")
-          echo "Using project directory: $PROJECT_DIR"
-          echo "sdk.dir=/opt/android-sdk" > "$PROJECT_DIR/local.properties"
+          PROJ_ROOT=$(dirname "$(find . -maxdepth 4 -name 'build.gradle.kts' | head -n 1)")
+          [ -z "$PROJ_ROOT" ] && PROJ_ROOT="."
+          echo "Project root: $PROJ_ROOT"
+
+          cat <<'EOF' > "$PROJ_ROOT/settings.gradle.kts"
+          pluginManagement {
+            repositories {
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+            }
+          }
+          dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+              google()
+              mavenCentral()
+            }
+          }
+          rootProject.name = "HindiVoiceChanger"
+          include(":app")
+          EOF
+
+          cat <<'EOF' > "$PROJ_ROOT/build.gradle.kts"
+          plugins {
+            id("com.android.application") version "8.5.2" apply false
+            id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          mkdir -p "$PROJ_ROOT/app"
+          cat <<'EOF' > "$PROJ_ROOT/app/build.gradle.kts"
+          plugins {
+            id("com.android.application")
+            id("org.jetbrains.kotlin.android")
+          }
+          android {
+            namespace = "com.example.hindivoicechanger"
+            compileSdk = 34
+            defaultConfig {
+              applicationId = "com.example.hindivoicechanger"
+              minSdk = 24
+              targetSdk = 34
+              versionCode = 1
+              versionName = "1.0"
+            }
+            compileOptions {
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
+            }
+            kotlinOptions {
+              jvmTarget = "17"
+            }
+            buildFeatures {
+              viewBinding = true
+            }
+          }
+          dependencies {
+            implementation("androidx.core:core-ktx:1.13.1")
+            implementation("androidx.appcompat:appcompat:1.7.0")
+            implementation("com.google.android.material:material:1.12.0")
+            implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+            implementation("com.squareup.okhttp3:okhttp:4.12.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+            implementation("org.json:json:20240303")
+          }
+          EOF
+
+          echo "sdk.dir=/opt/android-sdk" > "$PROJ_ROOT/local.properties"
 
           wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q gradle-8.7-bin.zip
-          GRADLE_BIN="$(pwd)/gradle-8.7/bin/gradle"
+          (cd "$PROJ_ROOT" && "$(pwd)/gradle-8.7/bin/gradle" assembleDebug --no-daemon)
 
-          (cd "$PROJECT_DIR" && "$GRADLE_BIN" assembleDebug --no-daemon)
-          APK_PATH=$(find "$PROJECT_DIR" -name "app-debug.apk" | head -n 1)
+          APK_PATH=$(find "$PROJ_ROOT" -name "app-debug.apk" | head -n 1)
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
