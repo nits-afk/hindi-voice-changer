@@ -9,12 +9,13 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Install Gradle & Build APK
+      - name: Download Gradle 8.7 & Build APK
         run: |
-          sudo apt-get update && sudo apt-get install -y gradle
-          gradle assembleDebug --no-daemon
+          ls -la
+          wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle-8.7-bin.zip
+          ./gradle-8.7/bin/gradle assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: HindiVoiceChanger-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
